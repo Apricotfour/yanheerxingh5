@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>沿河而行 · 黄河内蒙古段</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { font-family: -apple-system, "PingFang SC", "Noto Serif SC", "Microsoft YaHei", serif; background: #0f0d0a; color: #e8dcc7; overflow-x: hidden; }
+
+/* ===== 进度条 ===== */
+.scroll-progress { position: fixed; top: 0; left: 0; width: 100%; height: 2px; background: rgba(255,255,255,0.08); z-index: 9999; }
+.scroll-progress-bar { height: 100%; background: #c4965a; width: 0%; }
+
+/* ===== 左侧河道主线 ===== */
+#river-line-wrap { position: fixed; left: 12px; top: 0; height: 100vh; width: 50px; z-index: 100; pointer-events: none; }
+#river-line-wrap svg { height: 100%; width: 100%; }
+.river-node { fill: #555; transition: all 0.4s; }
+.river-node.active { fill: #c4965a; filter: drop-shadow(0 0 5px #c4965a); }
+.river-node.passed { fill: #8b6f47; }
+.mileage-bubble { position: fixed; left: 62px; top: 50%; transform: translateY(-50%); background: rgba(196,150,90,0.15); border: 1px solid rgba(196,150,90,0.4); border-radius: 6px; padding: 6px 12px; z-index: 100; pointer-events: none; backdrop-filter: blur(4px); }
+.mileage-bubble .mi-num { font-size: 0.85em; color: #c4965a; }
+.mileage-bubble .mi-name { font-size: 0.6em; color: rgba(232,220,199,0.5); margin-top: 2px; }
+
+/* ===== 封面 ===== */
+.cover { height: 100vh; position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; }
+.cover .bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.cover .overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,13,10,0.45) 0%, rgba(15,13,10,0.75) 60%, rgba(15,13,10,0.95) 100%); z-index: 2; }
+.cover-content { position: relative; z-index: 3; text-align: center; }
+.cover h1 { font-size: 2.6em; letter-spacing: 0.5em; color: #e8dcc7; font-weight: 300; text-shadow: 0 2px 20px rgba(0,0,0,0.6); }
+.cover .sub { font-size: 0.72em; letter-spacing: 0.45em; color: rgba(232,220,199,0.65); margin-top: 1.2em; }
+.cover .desc { font-size: 0.82em; color: rgba(232,220,199,0.75); line-height: 2.2; margin-top: 2.5em; max-width: 82%; margin-left: auto; margin-right: auto; }
+.cover .scroll-hint { position: absolute; bottom: 2.5em; color: rgba(232,220,199,0.35); font-size: 0.68em; letter-spacing: 0.25em; animation: pulse 2s infinite; z-index: 3; }
+@keyframes pulse { 0%,100% { opacity: 0.35; transform: translateY(0); } 50% { opacity: 0.7; transform: translateY(5px); } }
+
+/* ===== 节点通用 ===== */
+.node { min-height: 120vh; position: relative; display: flex; align-items: center; padding: 80px 20px 80px 70px; opacity: 0; transform: translateY(50px); transition: all 0.9s ease; }
+.node.visible { opacity: 1; transform: translateY(0); }
+.node .bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.node .overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,13,10,0.6) 0%, rgba(15,13,10,0.78) 50%, rgba(15,13,10,0.93) 100%); z-index: 2; }
+.node-content { position: relative; z-index: 3; max-width: 600px; margin: 0 auto; width: 100%; }
+
+.node-label { font-size: 0.62em; letter-spacing: 0.35em; color: #c4965a; margin-bottom: 0.6em; }
+.node h2 { font-size: 1.7em; font-weight: 300; color: #e8dcc7; margin-bottom: 0.4em; }
+.node .mileage { font-size: 0.7em; color: rgba(232,220,199,0.4); margin-bottom: 1.8em; }
+
+.node-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 1.5em; }
+@media(max-width: 480px) { .node-body { grid-template-columns: 1fr; } }
+.node .body-text { font-size: 0.85em; line-height: 2; color: rgba(232,220,199,0.78); }
+.node .body-text p { margin-bottom: 0.8em; }
+.data-col { display: flex; flex-direction: column; gap: 6px; }
+.data-tag { background: rgba(196,150,90,0.12); border: 1px solid rgba(196,150,90,0.25); color: #c4965a; padding: 4px 10px; border-radius: 4px; font-size: 0.72em; display: inline-block; }
+
+/* 随行小记 */
+.note { border-left: 2px solid #c4965a; padding: 0.8em 0 0.8em 1.2em; margin-top: 1.5em; background: rgba(196,150,90,0.05); border-radius: 0 8px 8px 0; padding-right: 1em; }
+.note .note-t { font-size: 0.65em; color: #c4965a; margin-bottom: 0.3em; letter-spacing: 0.15em; }
+.note .note-b { font-size: 0.78em; color: rgba(232,220,199,0.5); line-height: 1.8; }
+
+/* 人物引言 */
+.quote-card { border-left: 3px solid #c4965a; background: rgba(255,255,255,0.04); padding: 14px 18px; margin: 1.5em 0; font-style: italic; color: rgba(232,220,199,0.7); font-size: 0.82em; line-height: 1.8; border-radius: 0 8px 8px 0; }
+.quote-card span { display: block; margin-top: 8px; font-size: 0.75em; color: rgba(232,220,199,0.4); font-style: normal; }
+
+/* ===== 互动区 ===== */
+.interact { margin-top: 2em; padding: 1.5em; background: rgba(0,0,0,0.45); border-radius: 10px; border: 1px solid rgba(196,150,90,0.12); position: relative; z-index: 3; }
+.interact-q { font-size: 0.82em; color: #c4965a; margin-bottom: 1em; line-height: 1.7; }
+.interact-q .q-type { font-size: 0.62em; background: rgba(196,150,90,0.2); padding: 2px 8px; border-radius: 3px; margin-right: 8px; }
+.radio-group { display: flex; flex-direction: column; gap: 8px; }
+.radio-item { padding: 12px 16px; border: 1px solid rgba(232,220,199,0.12); border-radius: 8px; font-size: 0.8em; color: rgba(232,220,199,0.7); cursor: pointer; transition: all 0.25s; }
+.radio-item:active { transform: scale(0.99); }
+.radio-item.right { border-color: #5a9e6a; background: rgba(90,158,106,0.1); color: #5a9e6a; }
+.radio-item.wrong { border-color: #9e5a5a; background: rgba(158,90,90,0.1); color: #9e5a5a; }
+.interact-result { margin-top: 1em; font-size: 0.78em; color: #5a9e6a; display: none; line-height: 1.7; padding-top: 0.8em; border-top: 1px solid rgba(255,255,255,0.06); }
+
+/* 滑杆 */
+.slider-wrap { padding: 12px 0; }
+.slider-wrap input[type=range] { width: 100%; -webkit-appearance: none; height: 2px; background: rgba(196,150,90,0.3); border-radius: 2px; outline: none; }
+.slider-wrap input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #c4965a; cursor: pointer; }
+.slider-val { text-align: center; font-size: 1.5em; color: #c4965a; margin: 0.6em 0; }
+.slider-hint { text-align: center; font-size: 0.7em; color: rgba(232,220,199,0.4); }
+
+/* 拖拽排序 */
+.drag-list { display: flex; flex-direction: column; gap: 6px; }
+.drag-item { padding: 12px 16px; background: rgba(232,220,199,0.04); border: 1px solid rgba(232,220,199,0.1); border-radius: 8px; font-size: 0.8em; color: rgba(232,220,199,0.7); cursor: grab; transition: all 0.25s; }
+.drag-item.dragging { opacity: 0.5; }
+.drag-item.placed { border-color: #5a9e6a; color: #5a9e6a; cursor: default; }
+
+/* 凌汛动画 */
+#ice-animation { height: 150px; background: linear-gradient(180deg, #1a2b3c, #0f1a25); position: relative; overflow: hidden; margin: 1.5em 0; border-radius: 8px; }
+.ice-block { position: absolute; width: 45px; height: 18px; background: linear-gradient(180deg, #b8d4e8, #7a9eb8); border-radius: 3px; animation: flow 3s linear infinite; }
+@keyframes flow { from { left: -60px; } to { left: 105%; } }
+.ice-label { position: absolute; top: 8px; left: 12px; font-size: 0.68em; color: rgba(232,220,199,0.45); z-index: 2; }
+
+/* ===== 视频（真实播放） ===== */
+.video-wrap { width: 100%; max-width: 480px; margin: 1.5em 0; border-radius: 8px; overflow: hidden; position: relative; z-index: 3; background: #000; border: 1px solid rgba(196,150,90,0.18); }
+.video-wrap video { width: 100%; height: auto; display: block; }
+.video-tip { font-size: 0.68em; color: rgba(232,220,199,0.4); margin-top: -0.6em; }
+
+/* 图集 */
+.gallery { display: flex; gap: 8px; margin: 1.5em 0; flex-wrap: wrap; }
+.gallery img { width: 80px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid rgba(196,150,90,0.2); cursor: pointer; transition: transform 0.2s; }
+.gallery img:active { transform: scale(0.95); }
+.gallery-pop { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9998; display: none; align-items: center; justify-content: center; flex-direction: column; }
+.gallery-pop img { max-width: 90%; max-height: 75vh; border-radius: 8px; }
+.gallery-pop .pop-close { color: #c4965a; font-size: 0.8em; margin-top: 1em; cursor: pointer; letter-spacing: 0.15em; }
+
+/* ===== 行程卡 ===== */
+.card-section { min-height: 100vh; padding: 80px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transform: translateY(50px); transition: all 0.9s ease; background: linear-gradient(180deg, #0f0d0a, #1a1410); position: relative; z-index: 3; }
+.card-section.visible { opacity: 1; transform: translateY(0); }
+.card-section h2 { font-size: 1.3em; font-weight: 300; color: #e8dcc7; margin-bottom: 2em; letter-spacing: 0.25em; }
+.final-card { background: linear-gradient(135deg, rgba(196,150,90,0.08), rgba(196,150,90,0.03)); border: 1px solid rgba(196,150,90,0.25); border-radius: 14px; padding: 2.5em 1.8em; max-width: 360px; width: 100%; text-align: center; }
+.final-card .fc-route { font-size: 0.78em; color: #c4965a; line-height: 2.2; margin: 1.2em 0; }
+.final-card .fc-stats { font-size: 0.75em; color: rgba(232,220,199,0.45); margin: 1em 0; line-height: 2; }
+.final-card .fc-level { font-size: 1.15em; color: #c4965a; margin: 1.2em 0; letter-spacing: 0.15em; }
+.poster-area { width: 220px; height: 280px; border: 1px dashed rgba(196,150,90,0.25); border-radius: 10px; margin: 1.2em auto; display: flex; align-items: center; justify-content: center; font-size: 0.72em; color: rgba(196,150,90,0.45); background: rgba(196,150,90,0.03); }
+.fc-qr { width: 72px; height: 72px; border: 1px solid rgba(232,220,199,0.1); margin: 1em auto; display: flex; align-items: center; justify-content: center; font-size: 0.62em; color: rgba(232,220,199,0.25); }
+.fc-restart { margin-top: 2em; padding: 12px 36px; background: transparent; border: 1px solid #c4965a; color: #c4965a; border-radius: 24px; font-size: 0.78em; cursor: pointer; letter-spacing: 0.2em; }
+.fc-restart:active { background: rgba(196,150,90,0.1); }
+.disclaimer { font-size: 0.62em; color: rgba(232,220,199,0.2); text-align: center; margin-top: 2.5em; line-height: 2; }
+</style>
+</head>
+<body>
+
+<div class="scroll-progress"><div class="scroll-progress-bar" id="scrollBar"></div></div>
+
+<!-- 左侧河道线 -->
+<div id="river-line-wrap">
+  <svg viewBox="0 0 50 1000" preserveAspectRatio="none">
+    <path d="M25,0 Q45,150 25,300 Q10,450 30,600 Q45,750 25,1000" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+    <circle class="river-node" cx="25" cy="50" r="4.5" data-n="0"/>
+    <circle class="river-node" cx="32" cy="180" r="4.5" data-n="1"/>
+    <circle class="river-node" cx="22" cy="320" r="4.5" data-n="2"/>
+    <circle class="river-node" cx="18" cy="460" r="4.5" data-n="3"/>
+    <circle class="river-node" cx="28" cy="600" r="4.5" data-n="4"/>
+    <circle class="river-node" cx="35" cy="720" r="4.5" data-n="5"/>
+    <circle class="river-node" cx="30" cy="840" r="4.5" data-n="6"/>
+    <circle class="river-node" cx="25" cy="960" r="4.5" data-n="7"/>
+  </svg>
+</div>
+<div class="mileage-bubble" id="mileBubble"><div class="mi-num">0 km</div><div class="mi-name">起点 · 入境</div></div>
+
+<!-- 封面 -->
+<section class="cover" id="cover">
+  <img class="bg-img" src="images/cover.jpg" alt="黄河封面" onerror="this.src='https://picsum.photos/id/1043/1200/800'">
+  <div class="overlay"></div>
+  <div class="cover-content">
+    <h1>沿河而行</h1>
+    <div class="sub">YELLOW RIVER / INNER MONGOLIA</div>
+    <div class="desc">从入河段到城乡生活<br>沿着八百公里河岸<br>认识一条河与一片土地的关系</div>
+  </div>
+  <div class="scroll-hint">向下滑动 · 启程</div>
+</section>
+
+<!-- NODE 01 -->
+<section class="node" data-mile="0" data-name="起点 · 入境">
+  <img class="bg-img" src="images/node1.jpg" alt="入境" onerror="this.src='https://picsum.photos/id/164/1200/900'">
+  <div class="overlay"></div>
+  <div class="node-content">
+    <div class="node-label">NODE 01 / 08</div>
+    <h2>起点 · 入境</h2>
+    <div class="mileage">里程约 0-80km ｜ 内蒙古水利厅</div>
+    <div class="node-body">
+      <div class="body-text">
+        <p>黄河从宁夏石嘴山流入内蒙古，河道骤然舒展，宽阔河滩铺展在两岸。水流放缓，泥沙开始沉积，大地在开阔中显现出河流的厚重与辽阔。</p>
+        <p>这一段是黄河"几"字弯的起始，地势由峡谷转入平原，河道形态发生根本性转变。</p>
+      </div>
+      <div class="data-col">
+        <span class="data-tag">全长 843.5 公里</span>
+        <span class="data-tag">占黄河总长 15.6%</span>
+        <span class="data-tag">流经 6 盟市</span>
+      </div>
+    </div>
+    <div class="quote-card">"黄河水养着这片地，节水是祖辈传下的规矩。"<span>—— 当地灌区管护员（情境化拟写）</span></div>
+    <div class="gallery">
+      <img src="images/g1-1.jpg" onclick="popImg(this.src)" onerror="this.src='https://picsum.photos/id/1015/200/150'">
+      <img src="images/g1-2.jpg" onclick="popImg(this.src)" onerror="this.src='https://picsum.photos/id/1016/200/150'">
+      <img src="images/g1-3.jpg" onclick="popImg(this.src)" onerror="this.src='https://picsum.photos/id/1018/200/150'">
+    </div>
+    <div class="note"><div class="note-t">随行小记</div><div class="note-b">黄河内蒙古段是黄河"几"字弯的主体，从入河段开始，河流由峡谷型转为平原型。</div></div>
+  </div>
+</section>
+
+<!-- NODE 02 -->
+<section class="node" data-mile="105" data-name="湖与闸">
+  <img class="bg-img" src="images/node2.jpg" alt="湖与闸" onerror="this.src='https://picsum.photos/id/237/1200/900'">
+  <div class="overlay"></div>
+  <div class="node-content">
+    <div class="node-label">NODE 02 / 08</div>
+    <h2>湖与闸 · 海勃湾至三盛公</h2>
+    <div class="mileage">里程约 80-200km</div>
+    <div class="node-body">
+      <div class="body-text"><p>海勃湾水利枢纽建成后形成广阔水面。三盛公是内蒙古最大引水枢纽，调控着河套灌区的命脉。</p></div>
+      <div class="data-col"><span class="data-tag">三盛公 1961年建成</span><span class="data-tag">设计引水 380m³/s</span></div>
+    </div>
+    <div class="interact">
+      <div class="interact-q"><span class="q-type">选择</span>水利枢纽对河道的主要作用是什么？</div>
+      <div class="radio-group" data-answer="0">
+        <div class="radio-item" data-idx="0">调控水量、蓄水发电、防凌防汛</div>
+        <div class="radio-item" data-idx="1">完全阻断河流自然流动</div>
+      </div>
+      <div class="interact-result">水利枢纽通过调控水量实现综合利用，而非完全阻断河流。</div>
+    </div>
+  </div>
+</section>
+
+<!-- NODE 03 -->
+<section class="node" data-mile="290" data-name="河套灌区">
+  <img class="bg-img" src="images/node3.jpg" alt="河套灌区" onerror="this.src='https://picsum.photos/id/146/1200/900'">
+  <div class="overlay"></div>
+  <div class="node-content">
+    <div class="node-label">NODE 03 / 08</div>
+    <h2>河套灌区 · 水润良田</h2>
+    <div class="mileage">里程约 200-380km</div>
+    <div class="node-body">
+      <div class="body-text"><p>河套灌区是中国三个特大型灌区之一，亚洲最大一首制自流灌区。黄河水通过七级渠道输送到每一块农田。</p></div>
+      <div class="data-col"><span class="data-tag">灌溉 1154 万亩</span><span class="data-tag">年引黄 40-50亿m³</span></div>
+    </div>
+    <div class="quote-card">"水就是命，省着用才能长久。"<span>—— 河套灌区农户（情境化拟写）</span></div>
+    <div class="interact">
+      <div class="interact-q"><span class="q-type">估算</span>河套灌区每年节水约多少亿m³？</div>
+      <div class="slider-wrap">
+        <div class="slider-val" id="sv">2.0</div>
+        <input type="range" min="0.5" max="5" step="0.1" value="2" oninput="document.getElementById('sv').innerText=this.value">
+      </div>
+      <div class="interact-result" id="sr">实际：2023年秋浇节水2.47亿m³。</div>
+    </div>
+  </div>
+</section>
+
+<!-- NODE 04 -->
+<section class="node" data-mile="410" data-name="乌梁素海">
+  <img class="bg-img" src="images/node4.jpg" alt="乌梁素海" onerror="this.src='https://picsum.photos/id/237/1200/900'">
+  <div class="overlay"></div>
+  <div class="node-content">
+    <div class="node-label">NODE 04 / 08</div>
+    <h2>乌梁素海 · 塞外明珠</h2>
+    <div class="mileage">里程约 380-450km</div>
+    <div class="node-body">
+      <div class="body-text"><p>黄河改道形成的河迹湖，承担灌区排水、生态补水、生物多样性保护多重功能。</p></div>
+      <div class="data-col"><span class="data-tag">水域 293 km²</span><span class="data-tag">鸟类 260+ 种</span></div>
+    </div>
+    <div class="quote-card">"鸟回来了，水清了，心里踏实。"<span>—— 湿地管护员（情境化拟写）</span></div>
+
+    <!-- 真实视频：文件放在 images/video.mp4，可改名，改 src 即可 -->
+    <div class="video-wrap">
+      <video
+        src="images/video-cover.mp4"
+        controls
+        playsinline
+        webkit-playsinline
+        preload="metadata"
+        poster="images/video-cover.jpg">
+        您的浏览器不支持视频播放，请下载后观看。
+      </video>
+    </div>
+    <p class="video-tip">乌梁素海实拍 · 点击播放</p>
+  </div>
+</section>
+
+<!-- NODE 05 -->
+<section class="node" data-mile="500" data-name="包头湿地">
+  <img class="bg-img" src="images/node5.jpg" alt="包头湿地" onerror="this.src='https://picsum.photos/id/164/1200/900'">
+  <div class="overlay"></div>
+  <div class="node-content">
+    <div class="node-label">NODE 05 / 08</div>
+    <h2>包头湿地 · 南海子</h2>
+    <div class="mileage">里程约 450-550km</div>
+    <div class="node-body">
+      <div class="body-text"><p>南海子是黄河河道南移后形成的自然湖泊，见证黄河与城市的共生关系。</p></div>
+      <div class="data-col"><span class="data-tag">鸟类 77→242种</span><span class="data-tag">湿地 1588 公顷</span></div>
+    </div>
+    <div class="interact">
+      <div class="interact-q"><span class="q-type">排序</span>湿地功能按重要性排序（拖拽）</div>
+      <div class="drag-list" id="dragList">
+        <div class="drag-item" draggable="true" data-order="1">净化水质</div>
+        <div class="drag-item" draggable="true" data-order="3">旅游观光</div>
+        <div class="drag-item" draggable="true" data-order="2">调蓄洪水</div>
+        <div class="drag-item" draggable="true" data-order="4">维持生物多样性</div>
+      </div>
+      <div class="interact-result" id="dragResult">湿地核心功能是生态调节，旅游是衍生价值。</div>
+    </div>
+  </div>
+</section>
+
+<!-- NODE 06 -->
+<section class="node" data-mile="600" data-name="十大孔兑">
+  <img class="bg-img" src="images/node6.jpg" alt="十大孔兑" onerror="this.src='https://picsum.photos/id/1043/1200/900'">
+  <div class="overlay"></div>
+  <div class="node-content">
+    <div class="node-label">NODE 06 / 08</div>
+    <h2>十大孔兑 · 沙水共治</h2>
+    <div class="mileage">里程约 550-650km</div>
+    <div class="node-body">
+      <div class="body-text"><p>十条季节性山洪沟，经综合治理，入黄泥沙从2700万吨降至400万吨。</p></div>
+      <div class="data-col"><span class="data-tag">泥沙 2700→400万吨</span><span class="data-tag">治理 2000+ km²</span></div>
+    </div>
+    <div class="gallery">
+      <img src="images/g6-1.jpg" onclick="popImg(this.src)" onerror="this.src='https://picsum.photos/id/106/200/150'">
+      <img src="images/g6-2.jpg" onclick="popImg(this.src)" onerror="this.src='https://picsum.photos/id/107/200/150'">
+      <img src="images/g6-3.jpg" onclick="popImg(this.src)" onerror="this.src='https://picsum.photos/id/108/200/150'">
+    </div>
+  </div>
+</section>
+
+<!-- NODE 07 -->
+<section class="node" data-mile="700" data-name="凌汛">
+  <img class="bg-img" src="images/node7.jpg" alt="凌汛" onerror="this.src='https://picsum.photos/id/146/1200/900'">
+  <div class="overlay"></div>
+  <div class="node-content">
+    <div class="node-label">NODE 07 / 08</div>
+    <h2>凌汛 · 冰与河的博弈</h2>
+    <div class="mileage">里程约 650-750km</div>
+    <div class="node-body">
+      <div class="body-text"><p>黄河内蒙古段从低纬流向高纬，冬春易发生凌汛。冰坝壅水可能造成险情。</p></div>
+      <div class="data-col"><span class="data-tag">封冻 500+ km</span><span class="data-tag">分凌补水 2.1亿m³</span></div>
+    </div>
+    <div class="interact">
+      <div class="interact-q"><span class="q-type">动画</span>拖动滑杆调节流速，观察冰凌运动</div>
+      <div id="ice-animation">
+        <div class="ice-label">冰凌流动模拟</div>
+        <div class="ice-block" style="top:30px;"></div>
+        <div class="ice-block" style="top:80px;animation-duration:4s;"></div>
+      </div>
+      <input type="range" min="0" max="100" value="50" style="width:100%;-webkit-appearance:none;height:2px;background:rgba(196,150,90,0.3);outline:none;" oninput="changeIce(this.value)">
+      <div class="interact-result">流速越快，冰凌越容易堆积形成冰坝。这就是凌汛的成因。</div>
+    </div>
+  </div>
+</section>
+
+<!-- NODE 08 -->
+<section class="node" data-mile="820" data-name="城乡段">
+  <img class="bg-img" src="images/node8.jpg" alt="城乡段" onerror="this.src='https://picsum.photos/id/1043/1200/900'">
+  <div class="overlay"></div>
+  <div class="node-content">
+    <div class="node-label">NODE 08 / 08</div>
+    <h2>城乡段 · 河与人居</h2>
+    <div class="mileage">里程约 750-843.5km</div>
+    <div class="node-body">
+      <div class="body-text"><p>当河流进入城市，防洪、供水、景观交织。保护黄河就是保护共同的生活空间。</p></div>
+      <div class="data-col"><span class="data-tag">供水 800万+</span><span class="data-tag">工业园区 10+</span></div>
+    </div>
+    <div class="quote-card">"黄河就在家门口，保护它是每个人的事。"<span>—— 沿岸居民（情境化拟写）</span></div>
+  </div>
+</section>
+
+<!-- 行程卡 -->
+<section class="card-section" id="finalCard">
+  <h2>本次行程卡片</h2>
+  <div class="final-card">
+    <div style="font-size:0.72em;color:#c4965a;letter-spacing:0.15em;">沿河而行 · 黄河内蒙古段</div>
+    <div class="fc-route">入境 → 湖与闸 → 河套灌区 → 乌梁素海 → 南海子 → 十大孔兑 → 凌汛 → 城乡</div>
+    <div class="fc-stats">总里程：约 843.5 km<br>互动完成：<span id="score">0</span> / 4</div>
+    <div class="fc-level" id="levelBadge">初识河</div>
+    <div class="poster-area"><img src="images/poster.jpg" style="max-width:100%;max-height:100%;border-radius:8px;" onerror="this.parentElement.innerHTML='海报预览区（长按保存分享）'"></div>
+  </div>
+  <button class="fc-restart" onclick="location.reload()">重新启程</button>
+  <div class="disclaimer">里程数据为参考值，以水利部门实测数据为准<br>沿河而行 · 黄河内蒙古段互动H5</div>
+</section>
+
+<!-- 图集弹窗 -->
+<div class="gallery-pop" id="galleryPop" onclick="this.style.display='none'">
+  <img id="popImg" src="">
+  <div class="pop-close">点击关闭</div>
+</div>
+
+<script>
+// 滚动进度
+window.addEventListener('scroll', () => {
+  let h = document.documentElement;
+  document.getElementById('scrollBar').style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+});
+
+// 滚动触发动画 + 河道线高亮 + 里程气泡
+let observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      let mile = e.target.dataset?.mile;
+      let name = e.target.dataset?.name;
+      if (mile !== undefined) {
+        document.querySelector('.mi-num').innerText = mile + ' km';
+        document.querySelector('.mi-name').innerText = name || '';
+        document.querySelectorAll('.river-node').forEach(n => {
+          let ni = parseInt(n.dataset.n);
+          let ci = Array.from(document.querySelectorAll('.node')).indexOf(e.target);
+          n.classList.toggle('active', ni === ci);
+          n.classList.toggle('passed', ni < ci);
+        });
+      }
+    }
+  });
+}, { threshold: 0.15 });
+document.querySelectorAll('.node, .card-section').forEach(el => observer.observe(el));
+
+// 离开视频节点时暂停视频（避免声音一直响）
+document.querySelectorAll('.node video').forEach(v => {
+  let io = new IntersectionObserver((es) => {
+    es.forEach(ee => { if (!ee.isIntersecting) v.pause(); });
+  }, { threshold: 0.2 });
+  io.observe(v);
+});
+
+// 单选
+document.querySelectorAll('.radio-group').forEach(group => {
+  let answered = false;
+  group.querySelectorAll('.radio-item').forEach(item => {
+    item.addEventListener('click', () => {
+      if (answered) return; answered = true;
+      let correct = parseInt(group.dataset.answer);
+      let picked = parseInt(item.dataset.idx);
+      group.querySelectorAll('.radio-item').forEach(i => {
+        if (parseInt(i.dataset.idx) === correct) i.classList.add('right');
+        else if (i === item && picked !== correct) i.classList.add('wrong');
+        i.style.pointerEvents = 'none';
+      });
+      group.nextElementSibling.style.display = 'block';
+      updateScore();
+    });
+  });
+});
+
+// 滑杆
+document.querySelector('#sr').style.display = 'none';
+document.querySelector('input[type=range][oninput*="sv"]').addEventListener('change', function() {
+  let v = parseFloat(this.value);
+  let r = document.getElementById('sr');
+  r.style.display = 'block';
+  r.style.color = Math.abs(v - 2.47) <= 0.5 ? '#5a9e6a' : '#c4965a';
+  updateScore();
+});
+
+// 拖拽排序
+let dragItems = document.querySelectorAll('#dragList .drag-item');
+let draggedItem = null;
+dragItems.forEach(item => {
+  item.addEventListener('dragstart', function() { draggedItem = this; this.classList.add('dragging'); });
+  item.addEventListener('dragend', function() { this.classList.remove('dragging'); draggedItem = null; });
+  item.addEventListener('dragover', function(e) { e.preventDefault(); });
+  item.addEventListener('drop', function() {
+    if (draggedItem && draggedItem !== this) {
+      let list = this.parentNode;
+      let items = [...list.children];
+      let fromIdx = items.indexOf(draggedItem);
+      let toIdx = items.indexOf(this);
+      if (fromIdx < toIdx) list.insertBefore(draggedItem, this.nextSibling);
+      else list.insertBefore(draggedItem, this);
+    }
+  });
+});
+// 点击确认排序
+document.getElementById('dragList').addEventListener('click', function() {
+  if ([...this.children].some(c => c.draggable)) {
+    if (confirm('确认当前排序？')) {
+      let order = [...this.children].map(c => parseInt(c.dataset.order));
+      let correct = order[0] === 1 || order[0] === 2;
+      document.getElementById('dragResult').style.display = 'block';
+      document.getElementById('dragResult').style.color = correct ? '#5a9e6a' : '#c4965a';
+      this.querySelectorAll('.drag-item').forEach(i => { i.classList.add('placed'); i.draggable = false; });
+      updateScore();
+    }
+  }
+});
+
+// 凌汛
+function changeIce(val) {
+  let dur = 5 - (val/100)*4;
+  document.querySelectorAll('.ice-block').forEach(b => b.style.animationDuration = dur + 's');
+}
+
+// 图集弹窗
+function popImg(src) { document.getElementById('popImg').src = src; document.getElementById('galleryPop').style.display = 'flex'; }
+
+// 计分
+let score = 0;
+function updateScore() { score++; document.getElementById('score').innerText = Math.min(score, 4); document.getElementById('levelBadge').innerText = score >= 3 ? '护河人' : score >= 2 ? '识河者' : '行河客'; }
+</script>
+</body>
+</html>
